@@ -1168,21 +1168,30 @@ function renderDplReport() {
                 acc.innerHTML += html;
             });
 
-            var mhsItem = appData.mhsList.find(function(x){return x.username === mhsUsername});
-            if (mhsItem) {
-                var draftStr = role === 'DPL' ? mhsItem.dpl_draft : mhsItem.gp_draft;
-                if (draftStr) {
-                    try {
-                        var draftObj = JSON.parse(draftStr);
-                        Object.keys(draftObj).forEach(function(key) {
-                            var el = document.getElementById(key + '_' + draftObj[key]);
-                            if (el) el.checked = true;
-                        });
-                        requiredRubrics.forEach(function(req) {
-                            updateRubricBadge(req.key, DATA_RUBRIK[req.key].items.length);
-                        });
-                    } catch(e) { console.error('Error parsing draft:', e); }
+            var mhsItem = appData.mhsList.find(function(x) {
+                return String(x.username).trim() === String(mhsUsername).trim();
+            });
+            if (!mhsItem) return Swal.fire('Mahasiswa tidak ditemukan','Muat ulang daftar mahasiswa.','error');
+            var prefix = role === 'DPL' ? 'dpl_' : 'gp_';
+            var draftStr = mhsItem[prefix + 'draft'];
+            var total = mhsItem[prefix + 'total'];
+            if (draftStr) {
+                try {
+                    var draftObj = JSON.parse(draftStr);
+                    if (!draftObj || !Object.keys(draftObj).length) throw new Error();
+                    Object.keys(draftObj).forEach(function(key) {
+                        var el = document.getElementById(key + '_' + draftObj[key]);
+                        if (!el || !acc.contains(el) || el.name !== key) throw new Error();
+                        el.checked = true;
+                    });
+                    requiredRubrics.forEach(function(req) {
+                        updateRubricBadge(req.key, DATA_RUBRIK[req.key].items.length);
+                    });
+                } catch(e) {
+                    return Swal.fire('Draf gagal dibaca','Data lama tetap tersimpan. Hubungi admin sebelum mengisi ulang.','error');
                 }
+            } else if (total != null && total !== '') {
+                if (!window.confirm('Nilai penilai ini sudah tersimpan tanpa draf (total ' + total + '). Setelah Simpan Final, formulir akan kosong. Lanjut hanya jika ingin menilai ulang dan mengganti nilai tersebut.')) return;
             }
 
             var m = new bootstrap.Modal(document.getElementById('modalNilai'));
@@ -1249,7 +1258,7 @@ function renderDplReport() {
 
 
             if(typeof google==='undefined') return Swal.fire('Tidak Terhubung','Buka aplikasi melalui URL yang terhubung ke server.','error');
-            var mhsItem=appData.mhsList.find(function(x){return String(x.username)===String(mhs);});
+            var mhsItem=appData.mhsList.find(function(x){return String(x.username).trim()===String(mhs).trim();});
             var modal=document.getElementById('modalNilai');
             var buttons=Array.from(modal.querySelectorAll('button'));
             var previous=buttons.map(function(b){return b.disabled;});
@@ -1282,7 +1291,7 @@ function renderDplReport() {
 
         window.validateNilai = function(mhsUsername) {
             if (!Auth.isVerified() || Auth.getRole() !== 'DPL') return;
-            var mhsItem = appData.mhsList.find(function(x){return x.username === mhsUsername});
+            var mhsItem = appData.mhsList.find(function(x){return String(x.username).trim() === String(mhsUsername).trim()});
             
            if (!mhsItem.dpl_total || !mhsItem.gp_total) {
                 return Swal.fire('Gagal', 'DPL dan Dosen Pembimbing Mitra harus melakukan Simpan Final terlebih dahulu sebelum bisa divalidasi.', 'error');
